@@ -1,6 +1,6 @@
 <div align="center">
 
-# ⚖️ Balance Lab
+# ⚖️ Balance Lab 
 
 ### Can you keep a stick standing on a moving cart? Try it. Then watch the controller do it.
 
