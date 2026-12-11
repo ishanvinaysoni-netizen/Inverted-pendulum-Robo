@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Inverted Pendulum — Cart-Pole Simulator</title>
+<style>
+  :root{
+    /* LIGHT theme (page / panels outside the game window) */
+    --bg:#e8eef5; --panel:#ffffff; --panel2:#eef2f8; --edge:#cfd9e6;
+    --txt:#1b2733; --dim:#5c6b7f; --accent:#178a68; --accent2:#2f7fd6;
+    --warn:#c9781a; --pos:#178a68; --neg:#2f7fd6; --danger:#e0453f;
+    --mono:'Consolas','SF Mono','Roboto Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    background:radial-gradient(1200px 700px at 30% -10%,#f4f8fd 0%,#dde6f1 60%);
+    color:var(--txt); font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    display:flex; justify-content:center; padding:14px; min-height:100%;
+  }
+  .app{
+    display:flex; gap:14px; width:100%; max-width:1580px; align-items:flex-start;
+  }
+  .stage{
+    order:2; flex:1 1 auto; min-width:0; background:var(--panel);
+    border:1px solid var(--edge); border-radius:16px; padding:12px;
+    box-shadow:0 10px 30px rgba(30,50,80,.14);
+  }
+  .stage h1{
+    font-size:15px; font-weight:600; margin:2px 6px 12px; letter-spacing:.3px;
+    color:var(--dim); display:flex; align-items:center; gap:9px;
+  }
+  .stage h1 b{color:var(--txt); font-weight:700;}
+  .stage h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 12px var(--accent);}
+  canvas{width:100%; height:auto; display:block; border-radius:10px; background:#bfe2fa;}
+  #velCv{border-radius:8px; border:1px solid var(--edge); background:var(--panel2);}
+  .panel{
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .panel-left{ order:1; flex:0 0 268px; }
+  .panel-right{ order:3; flex:0 0 250px; }
+  .card{
+    background:var(--panel); border:1px solid var(--edge); border-radius:14px;
+    padding:11px 13px; box-shadow:0 4px 14px rgba(30,50,80,.08);
+  }
+  .card h2{
+    font-size:10.5px; text-transform:uppercase; letter-spacing:1.4px; color:var(--dim);
+    margin:0 0 9px; font-weight:700;
+  }
+  /* Segmented mode toggle */
+  .seg{display:flex; background:var(--panel2); border:1px solid var(--edge);
+    border-radius:10px; padding:4px; gap:4px;}
+  .seg button{flex:1; border:0; background:transparent; color:var(--dim);
+    padding:9px 8px; border-radius:7px; font-weight:600; font-size:13px; cursor:pointer;
+    transition:.15s;}
+  .seg button.active{background:linear-gradient(180deg,#3f93e6,#2f7fd6); color:#fff;
+    box-shadow:0 2px 8px rgba(47,127,214,.35);}
+  .seg button:hover:not(.active){color:var(--txt);}
+  /* Buttons */
+  .btn-row{display:flex; gap:10px;}
+  .btn{flex:1; border:1px solid var(--edge); border-radius:10px; padding:11px 10px;
+    font-weight:700; font-size:14px; cursor:pointer; color:var(--txt);
+    background:var(--panel2); transition:.15s; letter-spacing:.3px;}
+  .btn:hover{border-color:#9db3cc;}
+  .btn.primary{background:linear-gradient(180deg,#25b98d,#178a68); border-color:#178a68;
+    color:#ffffff;}
+  .btn.primary.paused{background:linear-gradient(180deg,#f0a838,#d98a1e);border-color:#d98a1e;color:#3a2500;}
+  .btn.ghost:hover{border-color:var(--danger); color:var(--danger); background:#fdecec;}
+  /* mass radios */
+  .masses{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
+  .masses label{position:relative; cursor:pointer;}
+  .masses input{position:absolute; opacity:0; inset:0; cursor:pointer;}
+  .masses span{display:block; text-align:center; padding:10px 4px; border-radius:9px;
+    border:1px solid var(--edge); background:var(--panel2); font-weight:700; font-size:13px;
+    color:var(--dim); transition:.15s;}
+  .masses input:checked + span{border-color:var(--accent); color:#0d5a44;
+    background:linear-gradient(180deg,#dff5ec,#c7ecdc); box-shadow:0 0 0 1px var(--accent) inset;}
+  .field{display:flex; flex-direction:column; gap:6px; margin-bottom:12px;}
+  .field:last-child{margin-bottom:0;}
+  .field label{font-size:12px; color:var(--dim); font-weight:600;}
+  .field input[type=number], .field input[type=text]{background:var(--panel2); border:1px solid var(--edge);
+    border-radius:9px; color:var(--txt); padding:9px 11px; font-size:14px; font-family:var(--mono); width:100%;}
+  .field input:focus{outline:none; border-color:var(--accent2);}
+  .hint{font-size:11.5px; color:var(--dim); line-height:1.5; margin-top:10px;}
+  .hint kbd{background:var(--panel2); border:1px solid var(--edge); border-bottom-width:2px;
+    border-radius:5px; padding:1px 7px; font-family:var(--mono); font-size:11px; color:var(--txt);}
+  /* force gradient bar */
+  .force-wrap{margin-top:2px;}
+  .force-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+  .force-head .lbl{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--dim);font-weight:700;}
+  .force-head .val{font-family:var(--mono); font-size:15px; font-weight:700;}
+  .force-bar{position:relative; height:20px; background:var(--panel2);
+    border:1px solid var(--edge); border-radius:8px; overflow:hidden;}
+  .force-bar .center{position:absolute; left:50%; top:0; bottom:0; width:2px;
+    background:#aab8c9; transform:translateX(-1px); z-index:2;}
+  .force-bar .fill{position:absolute; top:0; bottom:0; left:50%; width:0;
+    transition:none;}
+  .force-bar .fill.pos{background:linear-gradient(90deg,#2fbf97,#63e8c4);}
+  .force-bar .fill.neg{background:linear-gradient(270deg,#4aa3ff,#8ec7ff);}
+  .ticks{display:flex; justify-content:space-between; font-family:var(--mono);
+    font-size:10px; color:var(--dim); margin-top:5px;}
+  /* telemetry */
+  .tele{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .tele .cell{background:var(--panel2); border:1px solid var(--edge); border-radius:10px;
+    padding:7px 10px;}
+  .tele .k{font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--dim);}
+  .tele .v{font-family:var(--mono); font-size:16px; font-weight:700; margin-top:2px;}
+  .tele .u{font-size:10.5px; color:var(--dim); font-weight:500;}
+  .badge{display:inline-block; padding:3px 9px; border-radius:20px; font-size:11px;
+    font-weight:700; letter-spacing:.5px;}
+  .badge.swing{background:#fbe8cf; color:#a35e12;}
+  .badge.balance{background:#d6f2e6; color:#0f7a5a;}
+  .badge.manual{background:#d7e7fb; color:#245fa8;}
+  .badge.idle{background:#e6ebf2; color:var(--dim);}
+  .params{font-size:11.5px; color:var(--dim); font-family:var(--mono); line-height:1.7;}
+  .params b{color:var(--txt);}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;
+    border-radius:6px;background:var(--panel2);border:1px solid var(--edge);accent-color:var(--accent);cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;
+    border-radius:50%;background:var(--accent);border:2px solid #ffffff;box-shadow:0 1px 4px rgba(23,138,104,.5);}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border:2px solid #ffffff;border-radius:50%;background:var(--accent);}
+  .hidden{display:none !important;}
+  @media(max-width:1040px){
+    .app{flex-direction:column;}
+    .stage{order:1;}
+    .panel-left{order:2; flex:1 1 auto; width:100%;}
+    .panel-right{order:3; flex:1 1 auto; width:100%;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===================== LEFT PANEL — controls ===================== -->
+  <div class="panel panel-left">
+    <div class="card">
+      <h2>Operating Mode</h2>
+      <div class="seg" id="modeSeg">
+        <button data-mode="manual" class="active">Manual Control</button>
+        <button data-mode="auto">Autonomous PID</button>
+      </div>
+      <div class="btn-row" style="margin-top:14px;">
+        <button id="startBtn" class="btn primary">▶ Start</button>
+        <button id="resetBtn" class="btn ghost">↺ Reset</button>
+      </div>
+    </div>
+
+    <!-- Manual config -->
+    <div class="card" id="manualCard">
+      <h2>Player &amp; Bob Mass — Student Challenge</h2>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="playerName">Player name</label>
+        <input type="text" id="playerName" maxlength="14" value="Player 1" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="masses" id="massRadios">
+        <label><input type="radio" name="m" value="40"><span>40 g</span></label>
+        <label><input type="radio" name="m" value="80" checked><span>80 g</span></label>
+        <label><input type="radio" name="m" value="120"><span>120 g</span></label>
+        <label><input type="radio" name="m" value="150"><span>150 g</span></label>
+      </div>
+      <div class="hint">
+        Drive with <kbd>←</kbd> <kbd>→</kbd> (force ramps up while held). Endless track,
+        camera follows. <b>Goal:</b> hold the pole within <b>±10° of upright for 1 s</b> —
+        <b>60 s</b> limit.
+      </div>
+    </div>
+
+    <!-- Autonomous config -->
+    <div class="card hidden" id="autoCard">
+      <h2>Autonomous Controller Setup</h2>
+      <div class="seg" id="pendSeg" style="margin-bottom:12px;">
+        <button data-pk="single" class="active">Single Pendulum</button>
+        <button data-pk="double">Double Pendulum</button>
+      </div>
+      <div class="field" id="autoMassField">
+        <label for="autoMass">Bob mass (grams)</label>
+        <input type="number" id="autoMass" value="100" min="1" max="2000" step="1">
+      </div>
+      <div class="field">
+        <label for="autoAngle" id="autoAngleLabel">Initial angle — degrees from bottom (0 = down, 180 = up)</label>
+        <input type="number" id="autoAngle" value="0" min="0" max="180" step="1">
+      </div>
+      <div class="hint" id="autoHint">
+        Energy-based <b>swing-up</b> hands off to a pole-placement <b>PID</b> that balances upright
+        and recentres the cart. Mass-invariant gains + <b>drag/friction feed-forward</b>, so every
+        mass balances.
+      </div>
+    </div>
+
+    <!-- Environment / air resistance + friction -->
+    <div class="card">
+      <h2>Environment · Air &amp; Friction</h2>
+      <div class="field" style="margin-bottom:8px;">
+        <label for="rhoSlider">Air density&nbsp; ρ = <b id="rhoVal" style="color:var(--txt)">1.225</b> kg/m³</label>
+        <input type="range" id="rhoSlider" min="0" max="20" step="0.05" value="1.225">
+        <div class="ticks"><span>0 · vacuum</span><span>1.2 · real air</span><span>20 · thick</span></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);">
+        <span>Live aerodynamic drag on bob</span>
+        <span class="params" style="font-size:14px;"><b id="dragVal" style="color:var(--warn)">0.000 N</b></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin-top:8px;">
+        <span>Wheel–track friction (Coulomb)</span>
+        <span class="params" style="font-size:14px;"><b style="color:var(--txt)">μ = 0.20</b></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== CENTER — game window ===================== -->
+  <div class="stage">
+    <h1><span class="dot"></span><b>Inverted Pendulum</b> &nbsp;·&nbsp; Cart-Pole Dynamics
+       &nbsp;<span id="statusText" style="margin-left:auto;color:var(--dim)"></span></h1>
+    <canvas id="cv" width="1000" height="600"></canvas>
+  </div>
+
+  <!-- ===================== RIGHT PANEL — live stats ===================== -->
+  <div class="panel panel-right">
+
+    <!-- Force gradient -->
+    <div class="card">
+      <div class="force-wrap">
+        <div class="force-head">
+          <span class="lbl">Applied Force&nbsp;·&nbsp;F</span>
+          <span class="val" id="forceVal">0.0 N</span>
+        </div>
+        <div class="force-bar">
+          <div class="center"></div>
+          <div class="fill" id="forceFill"></div>
+        </div>
+        <div class="ticks"><span id="tickNeg">−20 N ◄</span><span>0</span><span id="tickPos">► +20 N</span></div>
+      </div>
+    </div>
+
+    <!-- Cart velocity vs time -->
+    <div class="card">
+      <h2>Cart Velocity vs Time</h2>
+      <canvas id="velCv" width="250" height="120"></canvas>
+    </div>
+
+    <!-- Telemetry -->
+    <div class="card">
+      <h2>Live Telemetry</h2>
+      <div class="tele">
+        <div class="cell">
+          <div class="k" id="kAngle">Pole Angle <span class="u">from bottom</span></div>
+          <div class="v" id="tAngle">0.0<span class="u">°</span></div>
+        </div>
+        <div class="cell">
+          <div class="k">Cart Velocity <span class="u">ẋ</span></div>
+          <div class="v" id="tVel">+0.00<span class="u"> m/s</span></div>
+        </div>
+        <div class="cell">
+          <div class="k">Cart Position <span class="u">x</span></div>
+          <div class="v" id="tPos">0.000<span class="u"> m</span></div>
+        </div>
+        <div class="cell">
+          <div class="k" id="kOmega">Angular Rate <span class="u">θ̇</span></div>
+          <div class="v" id="tOmega">0.00<span class="u"> r/s</span></div>
+        </div>
+      </div>
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">
+        <span class="badge idle" id="ctrlBadge">IDLE</span>
+        <span class="params">M<sub>cart</sub>=<b>0.50 kg</b> · ℓ=<b>1.00 m</b> · g=<b>9.81</b></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   INVERTED PENDULUM (CART-POLE) — custom RK4 integrator + Lagrangian EOM
+   ---------------------------------------------------------------------
+   Angle convention (PHYSICS, internal):  theta = 0  -> UPRIGHT (unstable)
+                                           theta = pi -> hanging DOWN (stable)
+   Equations of motion (point-mass bob m on a massless rod length l=1.0 m, cart M),
+   with AIR RESISTANCE (quadratic drag) and WHEEL–TRACK FRICTION (Coulomb, μ=0.2)
+   entering via generalised forces (Qx on the cart coord, Qθ about the pivot):
+       (M+m) x'' + m l θ'' cosθ − m l θ'² sinθ = F + Qx
+       (m l²) θ'' + m l x'' cosθ − m g l sinθ  = Qθ
+       Qx = −(bob & cart drag)ₓ − μ·N·tanh(x'/vref),   N = (M+m)g − m l θ'² cosθ
+   The mass matrix is unchanged, so each step solves the same 2×2 for [x'', θ''].
+   With ρ = 0 and μ = 0 this reduces exactly to the frictionless cart-pole.
+   The autonomous controller cancels Qx/Qθ via feed-forward; manual mode does not.
+   All parameters re-tuned & validated numerically for l=1.0 m (see _design_v2.py).
+   ===================================================================== */
+
+// ---------- Physical constants ----------
+const G = 9.81;          // gravity (m/s^2)
+const L = 1.00;          // rod length (m)  — massless rod, point-mass bob
+const M = 0.50;          // cart mass (kg)  — fixed default
+const DT = 0.002;        // fixed physics/control step (500 Hz)
+const CAM_DEADZONE = 1.90; // m the cart may drift from view-centre before the camera follows
+
+// ---------- Manual-mode game rules ----------
+const GAME_TIME    = 60.0;             // s countdown after Start (manual)
+const WIN_HOLD     = 1.0;              // s the pole must stay within tolerance to win
+const WIN_TOL      = 10*Math.PI/180;   // ±10° from upright
+const BRAVO_DUR    = 5.0;              // s the "BRAVO" banner is shown
+const TIMEOVER_DUR = 4.0;              // s the "TIME OVER" banner is shown
+const TRAIL_FADE   = 2.0;              // s bob-trail lifetime
+const VEL_WINDOW   = 6.0;              // s shown on the cart-velocity graph
+
+// ---------- Air resistance (quadratic aerodynamic drag) ----------
+let   rho = 1.225;       // air density (kg/m^3) — LIVE-adjustable; 1.225 ≈ sea-level air
+const CD_BOB  = 0.47;    // sphere drag coefficient (bob)
+const CD_CART = 1.0;     // bluff-body drag coefficient (cart)
+const A_CART  = 0.012;   // cart frontal area (m^2)
+
+// ---------- Wheel–track friction (Coulomb, μ = 0.2) ----------
+const MU   = 0.2;        // coefficient of friction between wheels and track
+const VREF = 0.02;       // m/s — regularisation width (smooths sign() near zero velocity)
+
+// ---------- Manual force model ----------
+const FMAX_MANUAL = 20.0; // N  (max held force)
+const RAMP_RATE   = 25.0; // N/s (linear ramp while key held)
+
+// ---------- Autonomous controller (re-tuned & validated for L = 1.0 m) ----------
+const FMAX_AUTO   = 30.0; // N saturation
+// Balance: state feedback u = -(k1 x + k2 x' + k3 θ + k4 θ') + Ki∫θ  (u = cart accel)
+const K1=-22.0183, K2=-24.5872, K3=-128.4283, K4=-40.9872;
+const KI=4.0, INTEG_CLAMP=0.20;
+const BAL_THRESH=0.45;    // rad from upright to engage balance
+// Swing-up: energy pumping (Åström–Furuta) + centring
+const KE=30.0, U_SWING_MAX=7.0, KCX=2.6, KCXD=3.2;
+
+// ---------- Double inverted pendulum (autonomous mode) ----------
+// two point masses on massless rods; absolute angles from vertical (0 = up).
+const DM1=0.20, DM2=0.15;     // link masses (kg)
+const DL1=0.50, DL2=0.50;     // link lengths (m) — total reach = 1 m (matches single)
+const FMAX_DBL=45.0;          // N saturation (double needs more authority)
+const DBL_TILT0=8;            // default initial tilt (° from vertical)
+// LQR full-state gain for z=[x,θ1,θ2,x',θ1',θ2'], F = -KD·z  (validated in _double.py)
+const KD=[20.0, -374.766, 606.51, 32.077, -6.431, 110.064];
+
+// ---------- State ----------
+// s = [x, xdot, theta, thetadot]
+let s = [0,0,Math.PI,0];
+let mass = 0.080;             // kg
+let mode = 'manual';          // 'manual' | 'auto'
+let pendKind = 'single';      // 'single' | 'double'  (autonomous only)
+let sd = [0,0,0,0,0,0];       // double-pendulum state [x, x', θ1, θ1', θ2, θ2']
+function isDouble(){ return mode==='auto' && pendKind==='double'; }
+let running = false;
+let integ = 0;                // controller integral accumulator
+let manualF = 0;              // current ramped manual force
+let lastF = 0;                // last applied force (display)
+let lastMode = 'idle';        // 'swing' | 'balance' | 'manual' | 'idle'
+const keys = {left:false, right:false};
+
+// camera + game state
+let camX = 0;                 // camera centre in world metres (follows the cart)
+let clock = 0;                // seconds of run-time (advances only while running)
+let timeLeft = GAME_TIME;     // manual countdown
+let topHold = 0;              // s the pole has been continuously within WIN_TOL of the top
+let trail = [];               // bob path: {x: worldX(m), y: screenY(px), t: clock}
+let msg = {active:false, text:'', sub:'', kind:'', timer:0}; // win/lose banner
+
+// high score = best continuous vertical hold achieved during THIS 60 s run only.
+// Resets to 0 on restart; not persisted, not shared between players.
+let player = 'Player 1';
+let runBest = 0;              // s — best hold reached this run (the "high score")
+let velHist = [];             // cart velocity trace {t: clock, v: ẋ} for the graph
+
+// ============================ PHYSICS ============================
+// ½·ρ·Cd·A for the bob; bob radius grows as the cube-root of its mass.
+function bobDragCoeff(m){
+  const rb = 0.02*Math.cbrt(m/0.1);       // effective bob radius (m)
+  return 0.5*rho*CD_BOB*Math.PI*rb*rb;
+}
+// Air drag + wheel friction enter as state-dependent GENERALISED FORCES: Qx on the
+// cart coordinate, Qθ (a torque) about the pivot. Returns [Qx, Qθ].
+function genForces(st, m){
+  const xd=st[1], th=st[2], thd=st[3];
+  const si = Math.sin(th), co = Math.cos(th);
+  const Cbob = bobDragCoeff(m), Ccart = 0.5*rho*CD_CART*A_CART;
+  // bob world-frame velocity (x_b = x + L sinθ, y_b = L cosθ)
+  const vbx = xd + L*thd*co, vby = -L*thd*si;
+  const vb  = Math.hypot(vbx, vby);
+  const Fbx = -Cbob*vb*vbx, Fby = -Cbob*vb*vby;   // aero drag on bob (opposes velocity)
+  const Fcx = -Ccart*Math.abs(xd)*xd;             // aero drag on cart
+  const N   = Math.max(0, (M+m)*G - m*L*thd*thd*co); // wheel normal force (incl. pole reaction)
+  const Ffric = -MU*N*Math.tanh(xd/VREF);         // regularised Coulomb wheel friction
+  const Qx  = Fbx + Fcx + Ffric;
+  const Qth = Fbx*(L*co) + Fby*(-L*si);           // (friction acts at contact → no Qθ term)
+  return [Qx, Qth];
+}
+// The mass matrix is unchanged by the generalised forces, so each step solves the
+// same 2×2:  [[M+m, mL·cosθ],[cosθ, L]]·[ẍ, θ̈]ᵀ = [b1, b2].
+function deriv(st, F, m){
+  const th=st[2], thd=st[3];
+  const si = Math.sin(th), co = Math.cos(th);
+  const gf = genForces(st, m), Qx = gf[0], Qth = gf[1];
+  const b1 = F + m*L*thd*thd*si + Qx;
+  const b2 = G*si + Qth/(m*L);
+  const D  = L*(M + m*si*si);
+  const xdd  = (b1*L - m*L*co*b2)/D;
+  const thdd = ((M+m)*b2 - co*b1)/D;
+  return [st[1], xdd, thd, thdd];
+}
+// Classic 4th-order Runge-Kutta, one fixed step, force held constant (zero-order hold)
+function rk4(st, F, m, dt){
+  const k1 = deriv(st, F, m);
+  const s2 = [st[0]+0.5*dt*k1[0], st[1]+0.5*dt*k1[1], st[2]+0.5*dt*k1[2], st[3]+0.5*dt*k1[3]];
+  const k2 = deriv(s2, F, m);
+  const s3 = [st[0]+0.5*dt*k2[0], st[1]+0.5*dt*k2[1], st[2]+0.5*dt*k2[2], st[3]+0.5*dt*k2[3]];
+  const k3 = deriv(s3, F, m);
+  const s4 = [st[0]+dt*k3[0], st[1]+dt*k3[1], st[2]+dt*k3[2], st[3]+dt*k3[3]];
+  const k4 = deriv(s4, F, m);
+  return [
+    st[0] + dt/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]),
+    st[1] + dt/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]),
+    st[2] + dt/6*(k1[2]+2*k2[2]+2*k3[2]+k4[2]),
+    st[3] + dt/6*(k1[3]+2*k2[3]+2*k3[3]+k4[3]),
+  ];
+}
+function wrapPi(a){ while(a>Math.PI)a-=2*Math.PI; while(a<-Math.PI)a+=2*Math.PI; return a; }
+const clamp=(v,lo,hi)=>v<lo?lo:(v>hi?hi:v);
+
+// ======================= AUTONOMOUS CONTROL =======================
+// Returns [Force, modeLabel]. u is a desired CART ACCELERATION; we invert the
+// dynamics (partial feedback linearisation) to the force F that produces it, and
+// add DRAG + FRICTION FEED-FORWARD so those disturbances are cancelled:
+//   F = u (M + m sin²θ) + m sinθ ( g cosθ − l θ'² ) + ( cosθ·Qθ/l − Qx )
+function control(st, m){
+  const x=st[0], xd=st[1], th=st[2], thd=st[3];
+  const e = wrapPi(th);                 // signed angle from upright
+  const si = Math.sin(th), co = Math.cos(th);
+  let u, label;
+  if(Math.abs(e) < BAL_THRESH){
+    integ = clamp(integ + e*DT, -INTEG_CLAMP, INTEG_CLAMP);
+    u = -(K1*x + K2*xd + K3*e + K4*thd) + KI*integ;
+    label = 'balance';
+  } else {
+    integ = 0;
+    const E = 0.5*m*L*L*thd*thd + m*G*L*co;   // pendulum energy (top = +mgl)
+    const Etop = m*G*L;
+    const sgn = (thd*co) >= 0 ? 1 : -1;        // sgn(0)=+1 kicks it off a dead hang
+    u = clamp(KE*(E - Etop)*sgn, -U_SWING_MAX, U_SWING_MAX);
+    u += -KCX*x - KCXD*xd;                     // keep cart near centre while pumping
+    label = 'swing';
+  }
+  const gf = genForces(st, m);              // drag + friction feed-forward
+  let F = u*(M + m*si*si) + m*si*(G*co - L*thd*thd) + (co*gf[1]/L - gf[0]);
+  return [clamp(F, -FMAX_AUTO, FMAX_AUTO), label];
+}
+
+// ================= DOUBLE INVERTED PENDULUM (cart) =================
+// EOM in the form  Amat(q)·[ẍ,θ1̈,θ2̈]ᵀ = rhs(q,q̇,F).  Solved each step (3×3).
+function solve3(a, y){        // a = row-major 3×3, returns q with a·q = y (Cramer's rule)
+  const d  = a[0]*(a[4]*a[8]-a[5]*a[7]) - a[1]*(a[3]*a[8]-a[5]*a[6]) + a[2]*(a[3]*a[7]-a[4]*a[6]);
+  const dx = y[0]*(a[4]*a[8]-a[5]*a[7]) - a[1]*(y[1]*a[8]-a[5]*y[2]) + a[2]*(y[1]*a[7]-a[4]*y[2]);
+  const dy = a[0]*(y[1]*a[8]-a[5]*y[2]) - y[0]*(a[3]*a[8]-a[5]*a[6]) + a[2]*(a[3]*y[2]-y[1]*a[6]);
+  const dz = a[0]*(a[4]*y[2]-y[1]*a[7]) - a[1]*(a[3]*y[2]-y[1]*a[6]) + y[0]*(a[3]*a[7]-a[4]*a[6]);
+  return [dx/d, dy/d, dz/d];
+}
+function deriv6(st, F){
+  const xd=st[1], t1=st[2], w1=st[3], t2=st[4], w2=st[5];
+  const c1=Math.cos(t1), s1=Math.sin(t1), c2=Math.cos(t2), s2=Math.sin(t2);
+  const cd=Math.cos(t1-t2), sd_=Math.sin(t1-t2);
+  const A=[ M+DM1+DM2,      (DM1+DM2)*DL1*c1,  DM2*DL2*c2,
+            (DM1+DM2)*c1,   (DM1+DM2)*DL1,     DM2*DL2*cd,
+            c2,             DL1*cd,            DL2 ];
+  const y=[ F + (DM1+DM2)*DL1*s1*w1*w1 + DM2*DL2*s2*w2*w2,
+            (DM1+DM2)*G*s1 - DM2*DL2*sd_*w2*w2,
+            G*s2 + DL1*sd_*w1*w1 ];
+  const qdd=solve3(A,y);
+  return [xd, qdd[0], w1, qdd[1], w2, qdd[2]];
+}
+function rk46(st, F, dt){
+  const k1=deriv6(st,F);
+  const a2=st.map((v,i)=>v+0.5*dt*k1[i]), k2=deriv6(a2,F);
+  const a3=st.map((v,i)=>v+0.5*dt*k2[i]), k3=deriv6(a3,F);
+  const a4=st.map((v,i)=>v+dt*k3[i]),     k4=deriv6(a4,F);
+  return st.map((v,i)=>v+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+}
+// LQR: F = -KD·z, angles wrapped so upright (θ=0) is the target
+function controlDouble(st){
+  const z=[st[0], wrapPi(st[2]), wrapPi(st[4]), st[1], st[3], st[5]];
+  let F=0; for(let i=0;i<6;i++) F -= KD[i]*z[i];
+  return clamp(F, -FMAX_DBL, FMAX_DBL);
+}
+
+// ========================= MANUAL FORCE =========================
+function manualForceStep(dt){
+  const dir = (keys.right?1:0) - (keys.left?1:0);   // both / none -> 0 (release)
+  if(dir === 0){
+    manualF = 0;                                     // releasing zeroes the force
+  } else {
+    if(manualF !== 0 && Math.sign(manualF) !== dir) manualF = 0; // reversing restarts ramp
+    manualF = clamp(manualF + dir*RAMP_RATE*dt, -FMAX_MANUAL, FMAX_MANUAL);
+  }
+  return manualF;
+}
+
+// ====================== INTEGRATION STEP ======================
+function step(dt){
+  if(isDouble()){                     // double inverted pendulum — LQR balance
+    const F = controlDouble(sd);
+    lastF = F; lastMode = 'balance';
+    sd = rk46(sd, F, dt);
+    return;
+  }
+  let F;
+  if(mode === 'manual'){
+    F = manualForceStep(dt);
+    lastMode = 'manual';
+  } else {
+    const r = control(s, mass);
+    F = r[0]; lastMode = r[1];
+  }
+  lastF = F;
+  s = rk4(s, F, mass, dt);
+  // No track walls: the cart travels freely; the camera follows it instead.
+}
+
+// ============================ RENDER ============================
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;   // 1000 × 600 (≈2× the previous window)
+const PX = 170;                 // pixels per metre
+const CX = W/2;                 // screen x of world x=0
+const GROUND_Y = 384;           // grass surface line (screen y) — cart rides here
+const CART_W = 92, CART_H = 44; // cart body px
+const PIVOT_Y = GROUND_Y - CART_H;// pivot height (top of cart)
+const ROD_PX = L*PX;            // rod length in px (170)
+
+// HiDPI crispness
+(function hidpi(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  cv.width = W*dpr; cv.height = H*dpr;
+  cv.style.aspectRatio = W+'/'+H;
+  ctx.scale(dpr,dpr);
+})();
+
+// velocity graph canvas (right panel)
+const vcv = document.getElementById('velCv');
+const vctx = vcv.getContext('2d');
+const VW = vcv.width, VH = vcv.height;
+(function(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  vcv.width = VW*dpr; vcv.height = VH*dpr;
+  vcv.style.aspectRatio = VW+'/'+VH;
+  vctx.scale(dpr,dpr);
+})();
+
+function bobRadius(){ return 6 + 2.6*Math.cbrt(mass*1000); } // grows with mass
+
+// puffy cumulus cloud made of overlapping lobes, with a soft shaded underside
+function drawCloud(cx, cy, sc){
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+  const lobes=[[0,2,24],[22,6,18],[-22,6,18],[12,-12,19],[-13,-10,17],[0,-4,22]];
+  ctx.fillStyle='rgba(214,230,246,0.95)';                 // shaded base (slightly blue)
+  ctx.beginPath(); for(const [dx,dy,r] of lobes){ ctx.moveTo(dx+r,dy+4); ctx.arc(dx,dy+4,r,0,7); } ctx.fill();
+  ctx.fillStyle='#ffffff';                                // bright top
+  ctx.beginPath(); for(const [dx,dy,r] of lobes){ ctx.moveTo(dx+r,dy); ctx.arc(dx,dy,r,0,7); } ctx.fill();
+  ctx.restore();
+}
+// small grass tuft poking up from the surface
+function drawTuft(x, y, h){
+  ctx.strokeStyle='#3c8f28'; ctx.lineWidth=2; ctx.lineCap='round';
+  for(let b=-1;b<=1;b++){
+    ctx.beginPath(); ctx.moveTo(x+b*3, y);
+    ctx.quadraticCurveTo(x+b*3+b*3, y-h*0.6, x+b*4, y-h); ctx.stroke();
+  }
+}
+const CLOUDS=[{x:130,y:80,s:1.7},{x:430,y:150,s:1.15},{x:720,y:70,s:2.0},{x:910,y:165,s:1.05},{x:600,y:210,s:1.35}];
+// amber bob (shared by single & double)
+function drawBob(x,y,r){
+  const bg=ctx.createRadialGradient(x-r*0.3,y-r*0.3,r*0.2, x,y,r);
+  bg.addColorStop(0,'#ffe8b0'); bg.addColorStop(0.5,'#ffb454'); bg.addColorStop(1,'#c97d1e');
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,0.35)'; ctx.lineWidth=1.5; ctx.stroke();
+}
+// two-link double pendulum, pivoted on the cart at (cartSx, PIVOT_Y)
+function drawDoublePend(cartSx){
+  const t1=sd[2], t2=sd[4];
+  const j1x=cartSx+Math.sin(t1)*DL1*PX, j1y=PIVOT_Y-Math.cos(t1)*DL1*PX; // lower joint (mass 1)
+  const tx =j1x+Math.sin(t2)*DL2*PX,    ty =j1y-Math.cos(t2)*DL2*PX;     // tip (mass 2)
+  ctx.lineCap='round';
+  ctx.strokeStyle='#b98a5a'; ctx.lineWidth=7;
+  ctx.beginPath(); ctx.moveTo(cartSx,PIVOT_Y); ctx.lineTo(j1x,j1y); ctx.stroke();
+  ctx.strokeStyle='#d8ab78'; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(j1x,j1y); ctx.lineTo(tx,ty); ctx.stroke();
+  drawBob(j1x,j1y, 6+2.6*Math.cbrt(DM1*1000));
+  drawBob(tx,ty,   6+2.6*Math.cbrt(DM2*1000));
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const sX = xm => CX + (xm - camX)*PX;          // world→screen (camera-relative)
+
+  // ---- SKY (blue → pale toward the horizon) ----
+  const sky = ctx.createLinearGradient(0,0,0,GROUND_Y);
+  sky.addColorStop(0,'#2f7fd6'); sky.addColorStop(0.6,'#68b0ea'); sky.addColorStop(1,'#c3e6fb');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,GROUND_Y);
+
+  // ---- CLOUDS (slow parallax, wrap across the sky) ----
+  const cloudScroll = -camX*PX*0.35, period = W+260;
+  for(const c of CLOUDS){
+    const x = ((c.x + cloudScroll) % period + period) % period - 130;
+    drawCloud(x, c.y, c.s);
+  }
+
+  // ---- GROUND: brown underground + green grassy plain ----
+  const GRASS_H = 28;
+  const dirt = ctx.createLinearGradient(0,GROUND_Y+GRASS_H,0,H);
+  dirt.addColorStop(0,'#8a5a30'); dirt.addColorStop(0.5,'#6d4522'); dirt.addColorStop(1,'#4c2f16');
+  ctx.fillStyle=dirt; ctx.fillRect(0, GROUND_Y+GRASS_H, W, H-(GROUND_Y+GRASS_H));
+  const grass = ctx.createLinearGradient(0,GROUND_Y,0,GROUND_Y+GRASS_H);
+  grass.addColorStop(0,'#6ec83f'); grass.addColorStop(1,'#4f9e2c');
+  ctx.fillStyle=grass; ctx.fillRect(0, GROUND_Y, W, GRASS_H);
+  ctx.strokeStyle='#8ce85f'; ctx.lineWidth=2;          // bright grass edge
+  ctx.beginPath(); ctx.moveTo(0,GROUND_Y+1); ctx.lineTo(W,GROUND_Y+1); ctx.stroke();
+  // world-anchored dirt pebbles (sparse texture)
+  ctx.fillStyle='rgba(0,0,0,0.16)';
+  const wl=camX-CX/PX, wr=camX+(W-CX)/PX;
+  for(let k=Math.floor(wl/0.55); k<=Math.ceil(wr/0.55); k++){
+    if(((k*29)&3)!==0) continue;                        // only a few
+    const yy=GROUND_Y+GRASS_H+10+((k*53)&7)*20;
+    if(yy<H-5){ ctx.beginPath(); ctx.ellipse(sX(k*0.55),yy,5,3,0,0,7); ctx.fill(); }
+  }
+  // grass tufts at a few places (world-anchored, scroll with the ground)
+  for(let k=Math.floor(wl/0.7); k<=Math.ceil(wr/0.7); k++){
+    if(((k*17)%3)!==0) continue;                        // sparse
+    drawTuft(sX(k*0.7 + (((k*13)&7)/7-0.5)*0.2), GROUND_Y+1, 13+((k*7)&3)*3);
+  }
+  // HOME flag at world x = 0
+  const hX = sX(0);
+  if(hX>-34 && hX<W+34){
+    ctx.strokeStyle='#f4f7fb'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(hX,GROUND_Y+2); ctx.lineTo(hX,GROUND_Y-44); ctx.stroke();
+    ctx.fillStyle='#ff5d6c'; ctx.beginPath();
+    ctx.moveTo(hX,GROUND_Y-44); ctx.lineTo(hX+22,GROUND_Y-37); ctx.lineTo(hX,GROUND_Y-30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#ffffff'; ctx.font='700 10px Consolas, monospace'; ctx.textAlign='center';
+    ctx.shadowColor='rgba(0,0,0,0.5)'; ctx.shadowBlur=3;
+    ctx.fillText('0 m', hX, GROUND_Y+20); ctx.shadowBlur=0; ctx.textAlign='left';
+  }
+
+  const cartSx = sX(isDouble()? sd[0] : s[0]);
+
+  // ---- upright reference line (target: perfectly vertical) ----
+  ctx.setLineDash([5,7]); ctx.strokeStyle='rgba(40,70,110,0.35)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(cartSx, PIVOT_Y); ctx.lineTo(cartSx, PIVOT_Y-ROD_PX-24); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ---- bob trail (world-anchored, fades over TRAIL_FADE seconds) ----
+  ctx.lineCap='round';
+  for(let i=1;i<trail.length;i++){
+    const p0=trail[i-1], p1=trail[i];
+    const a = clamp(1 - (clock - p1.t)/TRAIL_FADE, 0, 1);
+    if(a<=0) continue;
+    ctx.strokeStyle='rgba(255,184,90,'+(a*0.7).toFixed(3)+')';
+    ctx.lineWidth = 1.5 + 3*a;
+    ctx.beginPath(); ctx.moveTo(sX(p0.x), p0.y); ctx.lineTo(sX(p1.x), p1.y); ctx.stroke();
+  }
+
+  // ---- PENDULUM (drawn first, so cart body occludes the downward pass) ----
+  if(isDouble()){
+    drawDoublePend(cartSx);
+  } else {
+    const bx = cartSx + Math.sin(s[2])*ROD_PX;
+    const by = PIVOT_Y - Math.cos(s[2])*ROD_PX;
+    const upness = clamp((Math.cos(s[2])+1)/2, 0, 1); // 0 down .. 1 up
+    ctx.lineCap='round';
+    ctx.strokeStyle = `rgb(${210-70*upness|0},${150+90*upness|0},${170+60*upness|0})`;
+    ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(cartSx,PIVOT_Y); ctx.lineTo(bx,by); ctx.stroke();
+    drawBob(bx, by, bobRadius());
+  }
+
+  // ---- CART body ----
+  const cy = GROUND_Y - CART_H;
+  roundRect(cartSx-CART_W/2, cy, CART_W, CART_H, 8);
+  const cg = ctx.createLinearGradient(0,cy,0,cy+CART_H);
+  cg.addColorStop(0,'#e8503f'); cg.addColorStop(1,'#b5342a');   // little red rover (pops vs grass/sky)
+  ctx.fillStyle=cg; ctx.fill();
+  ctx.strokeStyle='#ffb0a4'; ctx.lineWidth=1.5; ctx.stroke();
+  // wheels
+  ctx.fillStyle='#14181f'; ctx.strokeStyle='#8fa1bb';
+  for(const wx of [cartSx-CART_W/2+14, cartSx+CART_W/2-14]){
+    ctx.beginPath(); ctx.arc(wx, GROUND_Y-1, 7, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#8fa1bb'; ctx.beginPath(); ctx.arc(wx,GROUND_Y-1,2.2,0,7); ctx.fill();
+    ctx.fillStyle='#14181f';
+  }
+  // pivot joint on top
+  ctx.fillStyle='#e7edf6'; ctx.beginPath(); ctx.arc(cartSx,PIVOT_Y,5,0,7); ctx.fill();
+  ctx.fillStyle='#37d0a6'; ctx.beginPath(); ctx.arc(cartSx,PIVOT_Y,2.4,0,7); ctx.fill();
+
+  // ---- force arrow on cart ----
+  if(running && Math.abs(lastF) > 0.05){
+    const dir = Math.sign(lastF);
+    const len = 22 + 40*Math.min(Math.abs(lastF)/FMAX_MANUAL,1);
+    const ay = cy + CART_H/2, ax0 = cartSx + dir*(CART_W/2), ax1 = ax0 + dir*len;
+    ctx.strokeStyle = dir>0? '#63e8c4':'#8ec7ff'; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(ax0,ay); ctx.lineTo(ax1,ay); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax1,ay); ctx.lineTo(ax1-dir*8,ay-6);
+    ctx.lineTo(ax1-dir*8,ay+6); ctx.closePath();
+    ctx.fillStyle = dir>0? '#63e8c4':'#8ec7ff'; ctx.fill();
+  }
+
+  // ================= HUD OVERLAYS (all in-window text is WHITE) =================
+  if(mode==='manual' && !msg.active){
+    // countdown (top-left)
+    const t = Math.max(0, timeLeft), danger = t<=10;
+    roundRect(14,14,176,70,10); ctx.fillStyle='rgba(12,22,38,0.55)'; ctx.fill();
+    ctx.textAlign='left';
+    ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.font='700 12px system-ui';
+    ctx.fillText('TIME LEFT', 30, 40);
+    ctx.save();
+    if(danger){ ctx.shadowColor='#ff4d4d'; ctx.shadowBlur=16; }
+    ctx.fillStyle='#ffffff'; ctx.font='800 36px Consolas, monospace';
+    ctx.fillText(t.toFixed(1)+'s', 30, 76);
+    ctx.restore();
+
+    // balancing progress (top-centre)
+    if(running && Math.abs(wrapPi(s[2]))<=WIN_TOL){
+      ctx.textAlign='center';
+      ctx.save(); ctx.shadowColor='#2fe6a0'; ctx.shadowBlur=12;
+      ctx.fillStyle='#ffffff'; ctx.font='800 22px system-ui';
+      ctx.fillText('BALANCING  '+topHold.toFixed(2)+' / '+WIN_HOLD.toFixed(2)+' s', CX, 46);
+      ctx.restore();
+    }
+
+    // this-run high score (top-right)
+    drawScores();
+  }
+
+  // ---- win / lose banner ----
+  if(msg.active){
+    ctx.fillStyle='rgba(10,16,26,0.78)'; ctx.fillRect(0,0,W,H);
+    const glow = msg.kind==='bravo' ? '#2fe6a0' : '#ff9a4d';
+    ctx.textAlign='center';
+    ctx.save(); ctx.shadowColor=glow; ctx.shadowBlur=30;
+    ctx.fillStyle='#ffffff'; ctx.font='800 78px system-ui';
+    ctx.fillText(msg.text, CX, H/2 - 6);
+    ctx.restore();
+    ctx.fillStyle='#ffffff'; ctx.font='500 20px system-ui';
+    ctx.fillText(msg.sub, CX, H/2 + 42);
+    ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.font='600 14px Consolas, monospace';
+    ctx.fillText('resetting in '+Math.ceil(msg.timer)+' s', CX, H/2 + 76);
+    ctx.textAlign='left';
+  }
+  ctx.textAlign='left';
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+// this-run high score, top-right of the game window (all text white)
+function drawScores(){
+  const pw=190, ph=74, x0=W-14-pw, y0=14;
+  roundRect(x0,y0,pw,ph,10); ctx.fillStyle='rgba(12,22,38,0.55)'; ctx.fill();
+  ctx.textAlign='left';
+  ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.font='800 12px system-ui';
+  ctx.fillText('HIGH SCORE', x0+14, y0+22);
+  ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.font='600 10px Consolas, monospace';
+  ctx.fillText('this run', x0+pw-14, y0+22);
+  // best continuous vertical hold this run (out of 1.00 s to win)
+  ctx.save(); ctx.shadowColor='#2fe6a0'; ctx.shadowBlur=10;
+  ctx.textAlign='left'; ctx.fillStyle='#ffffff'; ctx.font='800 30px Consolas, monospace';
+  ctx.fillText(runBest.toFixed(2)+'s', x0+14, y0+54);
+  ctx.restore();
+  ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.font='600 11px system-ui';
+  ctx.fillText('/ 1.00', x0+pw-14, y0+54);
+  ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.font='600 11px system-ui'; ctx.textAlign='left';
+  ctx.fillText(player, x0+14, y0+68);
+  ctx.textAlign='left';
+}
+
+// ============================ HUD ============================
+const el = id => document.getElementById(id);
+function updateHUD(){
+  if(isDouble()){
+    el('kAngle').innerHTML = 'Link 1 <span class="u">from vertical</span>';
+    el('kOmega').innerHTML = 'Link 2 <span class="u">from vertical</span>';
+    el('tAngle').innerHTML = (wrapPi(sd[2])*180/Math.PI).toFixed(1)+'<span class="u">°</span>';
+    el('tOmega').innerHTML = (wrapPi(sd[4])*180/Math.PI).toFixed(1)+'<span class="u">°</span>';
+    const v = sd[1], arrow = Math.abs(v)<0.005? '' : (v>0?' →':' ←');
+    el('tVel').innerHTML = (v>=0?'+':'')+v.toFixed(2)+'<span class="u"> m/s'+arrow+'</span>';
+    el('tPos').innerHTML = (sd[0]>=0?'+':'')+sd[0].toFixed(3)+'<span class="u"> m</span>';
+    el('dragVal').textContent = '— (n/a)';
+  } else {
+    el('kAngle').innerHTML = 'Pole Angle <span class="u">from bottom</span>';
+    el('kOmega').innerHTML = 'Angular Rate <span class="u">θ̇</span>';
+    const angleFromBottom = 180 - Math.abs(wrapPi(s[2]))*180/Math.PI;
+    el('tAngle').innerHTML = angleFromBottom.toFixed(1)+'<span class="u">°</span>';
+    const v = s[1];
+    const arrow = Math.abs(v)<0.005? '' : (v>0?' →':' ←');
+    el('tVel').innerHTML = (v>=0?'+':'')+v.toFixed(2)+'<span class="u"> m/s'+arrow+'</span>';
+    el('tPos').innerHTML = (s[0]>=0?'+':'')+s[0].toFixed(3)+'<span class="u"> m</span>';
+    el('tOmega').innerHTML = (s[3]>=0?'+':'')+s[3].toFixed(2)+'<span class="u"> r/s</span>';
+    const th=s[2], thd=s[3];
+    const vbx=s[1]+L*thd*Math.cos(th), vby=-L*thd*Math.sin(th);
+    const vb=Math.hypot(vbx,vby);
+    el('dragVal').textContent = (bobDragCoeff(mass)*vb*vb).toFixed(3)+' N';
+  }
+
+  // force bar
+  const fmax = isDouble()?FMAX_DBL:((mode==='manual')?FMAX_MANUAL:FMAX_AUTO);
+  const frac = clamp(lastF/fmax, -1, 1);
+  const fill = el('forceFill');
+  if(frac>=0){ fill.className='fill pos'; fill.style.left='50%'; fill.style.width=(frac*50)+'%'; }
+  else { fill.className='fill neg'; fill.style.width=(-frac*50)+'%'; fill.style.left=(50+frac*50)+'%'; }
+  el('forceVal').textContent = (lastF>=0?'+':'')+lastF.toFixed(1)+' N';
+  el('forceVal').style.color = Math.abs(lastF)<0.05? 'var(--dim)' : (lastF>0?'var(--pos)':'var(--neg)');
+  el('tickNeg').textContent = '−'+fmax+' N ◄';
+  el('tickPos').textContent = '► +'+fmax+' N';
+
+  // control badge
+  const b = el('ctrlBadge');
+  if(!running){ b.className='badge idle'; b.textContent='IDLE'; }
+  else if(lastMode==='manual'){ b.className='badge manual'; b.textContent='MANUAL DRIVE'; }
+  else if(lastMode==='swing'){ b.className='badge swing'; b.textContent='SWING-UP'; }
+  else { b.className='badge balance'; b.textContent='PID BALANCE'; }
+}
+
+// ===================== CAMERA / TRAIL / GAME =====================
+function updateCamera(){
+  const cx0 = isDouble()? sd[0] : s[0];                // active cart position
+  const d = cx0 - camX;
+  if(d >  CAM_DEADZONE) camX = cx0 - CAM_DEADZONE;     // beyond deadzone → follow
+  else if(d < -CAM_DEADZONE) camX = cx0 + CAM_DEADZONE;
+}
+function recordTrail(){
+  let bxw, by;
+  if(isDouble()){                                      // trace the TIP mass
+    const t1=sd[2], t2=sd[4];
+    bxw = sd[0] + Math.sin(t1)*DL1 + Math.sin(t2)*DL2;
+    by  = PIVOT_Y - (Math.cos(t1)*DL1 + Math.cos(t2)*DL2)*PX;
+  } else {
+    bxw = s[0] + Math.sin(s[2])*L;
+    by  = PIVOT_Y - Math.cos(s[2])*ROD_PX;
+  }
+  trail.push({x:bxw, y:by, t:clock});
+  while(trail.length && clock - trail[0].t > TRAIL_FADE) trail.shift();
+}
+function recordVel(){
+  const v = isDouble()? sd[1] : s[1];                  // instantaneous cart velocity (m/s)
+  velHist.push({t:clock, v});
+  while(velHist.length && clock - velHist[0].t > VEL_WINDOW) velHist.shift();
+}
+// live cart-velocity-vs-time scope (drawn on its own right-panel canvas)
+function drawVelGraph(){
+  const w=VW, h=VH, pad=6, padL=30;
+  vctx.clearRect(0,0,w,h);
+  vctx.fillStyle='#eef2f8'; vctx.fillRect(0,0,w,h);
+  let vmax=0.5; for(const p of velHist) if(Math.abs(p.v)>vmax) vmax=Math.abs(p.v);
+  vmax*=1.15;
+  const midY=h/2, halfH=h/2-pad-6;
+  const t1 = velHist.length ? velHist[velHist.length-1].t : clock;
+  const t0 = t1 - VEL_WINDOW;
+  const xAt = t => padL + (t-t0)/VEL_WINDOW*(w-padL-pad);
+  const yAt = v => midY - (v/vmax)*halfH;
+  // grid + zero line
+  vctx.strokeStyle='rgba(0,0,0,0.06)'; vctx.lineWidth=1;
+  for(const gv of [vmax, vmax/2, -vmax/2, -vmax]){ const y=yAt(gv); vctx.beginPath(); vctx.moveTo(padL,y); vctx.lineTo(w-pad,y); vctx.stroke(); }
+  vctx.strokeStyle='#aab8c9'; vctx.lineWidth=1.2; vctx.beginPath(); vctx.moveTo(padL,midY); vctx.lineTo(w-pad,midY); vctx.stroke();
+  // y labels
+  vctx.fillStyle='#5c6b7f'; vctx.font='9px Consolas, monospace'; vctx.textAlign='right';
+  vctx.fillText('+'+vmax.toFixed(1), padL-4, yAt(vmax)+8);
+  vctx.fillText('0', padL-4, midY+3);
+  vctx.fillText('-'+vmax.toFixed(1), padL-4, yAt(-vmax)-1);
+  // trace
+  if(velHist.length>1){
+    vctx.strokeStyle='#2f7fd6'; vctx.lineWidth=2; vctx.lineJoin='round'; vctx.beginPath();
+    velHist.forEach((p,i)=>{ const x=xAt(p.t), y=yAt(p.v); i?vctx.lineTo(x,y):vctx.moveTo(x,y); });
+    vctx.stroke();
+    const last=velHist[velHist.length-1];
+    vctx.fillStyle='#2f7fd6'; vctx.beginPath(); vctx.arc(xAt(last.t),yAt(last.v),3,0,7); vctx.fill();
+  }
+  // current value + axis label
+  const cv0 = velHist.length ? velHist[velHist.length-1].v : (isDouble()?sd[1]:s[1]);
+  vctx.textAlign='right'; vctx.fillStyle='#1b2733'; vctx.font='700 11px Consolas, monospace';
+  vctx.fillText((cv0>=0?'+':'')+cv0.toFixed(2)+' m/s', w-pad, 13);
+  vctx.textAlign='left'; vctx.fillStyle='#8a98ab'; vctx.font='9px system-ui';
+  vctx.fillText('t (last '+VEL_WINDOW.toFixed(0)+' s) →', padL, h-3);
+}
+function triggerMessage(text, sub, kind, dur){
+  if(msg.active) return;
+  msg = {active:true, text, sub, kind, timer:dur};
+  running = false;                                     // freeze the scene under the banner
+  keys.left = keys.right = false;
+  el('startBtn').innerHTML = '▶ Start';
+  el('startBtn').classList.remove('paused');
+}
+function manualGameCheck(dt){
+  // WIN — pole held within ±10° of upright for WIN_HOLD seconds
+  topHold = (Math.abs(wrapPi(s[2])) <= WIN_TOL) ? topHold + dt : 0;
+  if(topHold >= WIN_HOLD){
+    triggerMessage('BRAVO!', 'You balanced the pole upright for 1 second!', 'bravo', BRAVO_DUR);
+    return;
+  }
+  // LOSE — countdown expired
+  if(timeLeft <= 0){
+    triggerMessage('TIME OVER', 'Ran out of time — give it another go!', 'timeover', TIMEOVER_DUR);
+  }
+}
+
+// ============================ LOOP ============================
+let last = 0, acc = 0;
+function frame(now){
+  if(!last) last = now;
+  let dtReal = (now - last)/1000; last = now;
+  if(dtReal > 0.10) dtReal = 0.10;         // avoid spiral of death after tab-switch
+
+  if(msg.active){                          // banner showing → freeze, count down, then reset
+    msg.timer -= dtReal;
+    if(msg.timer <= 0){ msg.active = false; reset(); }
+  } else if(running){
+    clock += dtReal;
+    if(mode === 'manual') timeLeft = Math.max(0, timeLeft - dtReal);
+    acc += dtReal;
+    let guard = 0;
+    while(acc >= DT && guard < 120){ step(DT); acc -= DT; guard++; }
+    updateCamera();
+    recordTrail();
+    recordVel();
+    if(mode === 'manual'){
+      manualGameCheck(dtReal);
+      runBest = Math.max(runBest, Math.min(topHold, WIN_HOLD));   // high score = best hold this run
+    }
+  } else { acc = 0; }
+
+  draw();
+  updateHUD();
+  drawVelGraph();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ============================ CONFIG / UI ============================
+function readMass(){
+  if(mode==='manual'){
+    const r = document.querySelector('input[name=m]:checked');
+    return parseInt(r.value,10)/1000;
+  } else {
+    let g = parseInt(el('autoMass').value,10);
+    if(!isFinite(g)||g<1) g=100; if(g>2000) g=2000;
+    el('autoMass').value=g;
+    return g/1000;
+  }
+}
+function readInitTheta(){
+  if(mode==='manual') return Math.PI;               // hanging straight down
+  let a = parseFloat(el('autoAngle').value);
+  if(!isFinite(a)) a=0; a=clamp(a,0,180); el('autoAngle').value=a;
+  return Math.PI - a*Math.PI/180;                   // angle-from-bottom -> physics theta
+}
+function reset(){
+  running = false;
+  mass = readMass();
+  if(isDouble()){
+    let tilt = parseFloat(el('autoAngle').value); if(!isFinite(tilt)) tilt = DBL_TILT0;
+    tilt = clamp(tilt, 0, 15); el('autoAngle').value = tilt;
+    const t0 = tilt*Math.PI/180;
+    sd = [0, 0, t0, 0, t0, 0];   // both links tilted; the LQR drives them to vertical
+  } else {
+    s = [0, 0, readInitTheta(), 0];
+  }
+  integ = 0; manualF = 0; lastF = 0; lastMode = 'idle';
+  keys.left = keys.right = false;
+  camX = 0; clock = 0; timeLeft = GAME_TIME; topHold = 0; runBest = 0;
+  trail = []; velHist = []; msg = {active:false, text:'', sub:'', kind:'', timer:0};
+  el('startBtn').classList.remove('paused');
+  el('startBtn').innerHTML = '▶ Start';
+  el('statusText').textContent = '';
+  draw(); updateHUD();
+}
+function toggleRun(){
+  if(msg.active) return;           // ignore Start/Pause while a banner is up
+  running = !running;
+  const btn = el('startBtn');
+  if(running){
+    mass = readMass();               // lock in current mass
+    btn.innerHTML = '❚❚ Pause';
+    btn.classList.add('paused');
+    el('statusText').textContent = mode==='manual' ? 'drive with ← →' : 'controller engaged';
+  } else {
+    btn.innerHTML = '▶ Start';
+    btn.classList.remove('paused');
+    el('statusText').textContent = 'paused';
+  }
+}
+
+el('startBtn').addEventListener('click', toggleRun);
+el('resetBtn').addEventListener('click', reset);
+
+// reflect single/double choice in the autonomous panel
+function applyPendUI(){
+  const dbl = (pendKind==='double');
+  el('autoMassField').classList.toggle('hidden', dbl);   // double uses fixed link masses
+  const ang = el('autoAngle');
+  if(dbl){
+    el('autoAngleLabel').textContent = 'Initial tilt from vertical (0–15°)';
+    ang.min=0; ang.max=15;
+    const cur = parseFloat(ang.value);
+    if(!isFinite(cur) || cur<1 || cur>15) ang.value = DBL_TILT0;   // ensure a visible tilt to recover from
+    el('autoHint').innerHTML = '<b>Double inverted pendulum.</b> One force on the cart must hold '+
+      '<b>both</b> links perfectly vertical — a 6-state <b>LQR</b> full-state controller. Start it '+
+      'slightly tilted and watch it recover. Fixed link masses; swing-up from a hang isn’t attempted.';
+  } else {
+    el('autoAngleLabel').textContent = 'Initial angle — degrees from bottom (0 = down, 180 = up)';
+    ang.min=0; ang.max=180;
+    el('autoHint').innerHTML = 'Energy-based <b>swing-up</b> hands off to a pole-placement <b>PID</b> '+
+      'that balances upright and recentres the cart. Mass-invariant gains + <b>drag/friction feed-forward</b>.';
+  }
+}
+
+document.getElementById('modeSeg').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  const m = btn.dataset.mode; if(m===mode) return;
+  mode = m;
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('active', b===btn));
+  el('manualCard').classList.toggle('hidden', mode!=='manual');
+  el('autoCard').classList.toggle('hidden', mode!=='auto');
+  applyPendUI();
+  reset();
+});
+
+// single ↔ double pendulum (autonomous)
+el('pendSeg').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  const pk = btn.dataset.pk; if(pk===pendKind) return;
+  pendKind = pk;
+  document.querySelectorAll('#pendSeg button').forEach(b=>b.classList.toggle('active', b===btn));
+  applyPendUI();
+  reset();
+});
+
+// re-init when the user edits config while stopped
+document.getElementById('massRadios').addEventListener('change', ()=>{ if(!running) reset(); });
+el('autoMass').addEventListener('change', ()=>{ if(!running) reset(); });
+el('autoAngle').addEventListener('change', ()=>{ if(!running) reset(); });
+
+// air density — live-adjustable at any time (even while running)
+el('rhoSlider').addEventListener('input', e=>{
+  rho = parseFloat(e.target.value);
+  el('rhoVal').textContent = rho.toFixed(3);
+});
+
+// player name — just labels the current run's high score
+player = (el('playerName').value||'Player 1').trim() || 'Player 1';
+el('playerName').addEventListener('input', ()=>{
+  player = el('playerName').value.trim() || 'Player 1';
+});
+
+// keyboard (manual)
+window.addEventListener('keydown', e=>{
+  const tag=(e.target.tagName||'').toUpperCase();
+  const onControl = tag==='INPUT'||tag==='BUTTON';
+  if(e.key==='ArrowLeft'){ keys.left=true; e.preventDefault(); }
+  else if(e.key==='ArrowRight'){ keys.right=true; e.preventDefault(); }
+  else if(e.code==='Space' && !onControl){ toggleRun(); e.preventDefault(); }
+  else if((e.key==='r'||e.key==='R') && !onControl){ reset(); }
+});
+window.addEventListener('keyup', e=>{
+  if(e.key==='ArrowLeft') keys.left=false;
+  else if(e.key==='ArrowRight') keys.right=false;
+});
+
+// boot
+applyPendUI();
+reset();
+</script>
+</body>
+</html>
